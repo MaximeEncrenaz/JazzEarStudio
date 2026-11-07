@@ -3326,8 +3326,8 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const jit = a => (Math.random() + Math.random() - 1) * a;             // bruit doux centré
 const NOTE_PC = {C:0, Cs:1, D:2, Ds:3, E:4, F:5, Fs:6, G:7, Gs:8, A:9, As:10, B:11, Eb:3, Gb:6, Ab:8, Bb:10};
 const HQ = {
-  piano:{dir:'samples/sp/', state:'idle', notes:{}, layers:['2', '3', '4'], gain:1.05, spec:() => { const L = []; for (let o = 1; o <= 6; o++) ['C', 'E', 'Gs'].forEach(n => L.push([n + o, 12 * (o + 1) + NOTE_PC[n]])); L.push(['C7', 96]); return L; }},
-  vibes:{dir:'samples/vib/', state:'idle', notes:{}, layers:['s2', 'h3'], gain:.8, spec:() => ['F2', 'A2', 'C3', 'E3', 'G3', 'B3', 'D4', 'F4', 'A4', 'C5', 'E5'].map(n => [n, 12 * (+n.slice(-1) + 2) + NOTE_PC[n.slice(0, -1)]])},
+  piano:{dir:'samples/piano/', state:'idle', notes:{}, layers:['2', '3', '4'], gain:1.05, spec:() => { const L = []; for (let o = 1; o <= 6; o++) ['C', 'E', 'Gs'].forEach(n => L.push([n + o, 12 * (o + 1) + NOTE_PC[n]])); L.push(['C7', 96]); return L; }},
+  vibes:{dir:'samples/vibes/', state:'idle', notes:{}, layers:['s2', 'h3'], gain:.8, spec:() => ['F2', 'A2', 'C3', 'E3', 'G3', 'B3', 'D4', 'F4', 'A4', 'C5', 'E5'].map(n => [n, 12 * (+n.slice(-1) + 2) + NOTE_PC[n.slice(0, -1)]])},
   ubass:{dir:'samples/ubass/', state:'idle', notes:{}, layers:[''], gain:1.8, spec:bassSpec},
   ebass:{dir:'samples/ebass/', state:'idle', notes:{}, layers:[''], gain:1.5, spec:bassSpec},
   kit:{dir:'samples/kit/', state:'idle', bufs:{}},

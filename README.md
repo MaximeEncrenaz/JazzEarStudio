@@ -15,10 +15,10 @@ python -m http.server 8000
 
 ```
 index.html          application (HTML/CSS/JS)
-samples/
-  sp/               piano
+samples/            un dossier par instrument (nom = clé dans le code)
+  piano/            piano (3 couches de vélocité : *_2, *_3, *_4)
   rhodes/           Rhodes
-  vib/              vibraphone
+  vibes/            vibraphone (2 couches : *_s2, *_h3)
   ubass/            contrebasse
   ebass/            basse électrique
   kit/              batterie & percussions
