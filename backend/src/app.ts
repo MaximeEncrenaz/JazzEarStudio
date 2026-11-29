@@ -6,6 +6,7 @@ import { loadSession, requireCsrfHeader } from "./auth/session";
 import { authRouter } from "./auth/routes";
 import { progressRouter, MAX_STATE_BYTES } from "./progress/routes";
 import { adminRouter } from "./admin/routes";
+import { internalRouter } from "./internal/accounts";
 
 export function createApp() {
   const app = express();
@@ -21,6 +22,9 @@ export function createApp() {
       res.status(503).json({ status: "db_unavailable" });
     }
   });
+
+  // Routes internes au cluster (server-control), hors /api : jamais exposées par nginx.
+  app.use("/internal", internalRouter);
 
   const api = express.Router();
   api.use(express.json({ limit: MAX_STATE_BYTES + 64 * 1024 }));

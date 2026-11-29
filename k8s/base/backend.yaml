@@ -29,6 +29,11 @@ spec:
             - { name: BACKUP_SCHEDULE, value: "0 3 * * *" }
             - { name: BACKUP_DIR, value: /app/data/backups }
             - { name: BACKUP_RETENTION_DAYS, value: "14" }
+            # Jeton de l'endpoint interne /internal/accounts lu par server-control
+            # (secret créé par le déploiement de server-control).
+            - name: INTERNAL_ACCOUNTS_TOKEN
+              valueFrom:
+                secretKeyRef: { name: server-control-accounts-token, key: token, optional: true }
           # JWT_SECRET : sans Secret, généré et conservé dans le volume (.jwt_secret).
           # Recommandé en prod (une fois par namespace) :
           #   kubectl -n prod create secret generic jazzear-secrets --from-literal=JWT_SECRET=$(openssl rand -hex 32)
