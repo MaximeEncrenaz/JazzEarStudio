@@ -746,6 +746,11 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:-1}
 <script>
 // Démarrage différé : account.js vérifie la session et récupère la progression du compte avant.
 window.__jazzStart = () => {
+// Temporaire : rythmes et play-along restent accessibles depuis leurs onglets, mais ne sont ni proposés
+// dans « Aujourd'hui » ni comptés dans la progression (parcours, révisions, XP, badges). Passer à false pour les réintégrer.
+const RHYTHM_PA_OFF = true;
+const offProgress = k => RHYTHM_PA_OFF && /^(ry|cp):/.test(k);
+const OFF_LESSONS = []; // leçons retirées du parcours, toujours jouables depuis l'atelier
 /* ============================================================
    OUTILS
    ============================================================ */
@@ -774,18 +779,18 @@ const nno = (m, flat) => nn(m, flat) + oct(m);
 const flatKey = (pc, minor) => minor ? [2,7,0,5,10].includes(pc) : [5,10,3,8,1].includes(pc);
 
 const IV = [
-  {s:1,short:'2m',name:'Seconde mineure',hint:'Les Dents de la mer'},
-  {s:2,short:'2M',name:'Seconde majeure',hint:'Frère Jacques'},
-  {s:3,short:'3m',name:'Tierce mineure',hint:'Smoke on the Water'},
-  {s:4,short:'3M',name:'Tierce majeure',hint:'Oh When the Saints'},
-  {s:5,short:'4J',name:'Quarte juste',hint:'La Marseillaise'},
-  {s:6,short:'Tri',name:'Triton',hint:'Les Simpson'},
-  {s:7,short:'5J',name:'Quinte juste',hint:'Star Wars'},
-  {s:8,short:'6m',name:'Sixte mineure',hint:'The Entertainer'},
-  {s:9,short:'6M',name:'Sixte majeure',hint:'My Bonnie'},
-  {s:10,short:'7m',name:'Septième mineure',hint:'Star Trek'},
-  {s:11,short:'7M',name:'Septième majeure',hint:'Take On Me'},
-  {s:12,short:'8ve',name:'Octave',hint:'Over the Rainbow'},
+  {s:1,short:'2m',name:'Seconde mineure',hint:'Les Dents de la mer, La Panthère rose, White Christmas'},
+  {s:2,short:'2M',name:'Seconde majeure',hint:'Frère Jacques, Joyeux anniversaire, Douce nuit'},
+  {s:3,short:'3m',name:'Tierce mineure',hint:'Smoke on the Water, Greensleeves, Berceuse de Brahms'},
+  {s:4,short:'3M',name:'Tierce majeure',hint:'Oh When the Saints, Kumbaya, Morning Has Broken'},
+  {s:5,short:'4J',name:'Quarte juste',hint:'La Marseillaise, Amazing Grace, Marche nuptiale de Wagner'},
+  {s:6,short:'Tri',name:'Triton',hint:'Maria (West Side Story), Les Simpson (1re → 3e note)'},
+  {s:7,short:'5J',name:'Quinte juste',hint:'Star Wars, Ah ! vous dirai-je maman, 2001 l\'Odyssée de l\'espace'},
+  {s:8,short:'6m',name:'Sixte mineure',hint:'Love Story (Where Do I Begin), The Entertainer (4e → 5e note)'},
+  {s:9,short:'6M',name:'Sixte majeure',hint:'My Bonnie, Vive le vent (couplet « Sur le long chemin »), le jingle NBC'},
+  {s:10,short:'7m',name:'Septième mineure',hint:'Star Trek (série originale), Somewhere (West Side Story)'},
+  {s:11,short:'7M',name:'Septième majeure',hint:'Take On Me (refrain)'},
+  {s:12,short:'8ve',name:'Octave',hint:'Over the Rainbow (« Some-where »), The Christmas Song (« Chest-nuts »)'},
 ];
 const ivBy = s => IV.find(i => i.s === +s);
 const DIRS = {asc:'ascendant', desc:'descendant', harm:'harmonique'};
@@ -1298,6 +1303,7 @@ const TYPE_ICON = {interval:'↕︎', degree:'①', degseq:'♪', piano:'🎹', 
    ============================================================ */
 const BOX_DAYS = [0, 1, 2, 4, 8, 16, 32];
 function srsUpdate(k, ok) {
+  if (offProgress(k)) return 0;
   const t = today();
   const it = S.srs[k] || {box:0, due:t, ok:0, tot:0, promo:-1};
   const before = it.box;
@@ -1343,12 +1349,12 @@ function reviewQ(k) {
 }
 function dueItems() {
   const t = today();
-  return Object.keys(S.srs).filter(k => S.srs[k].due <= t).sort((a, b) => S.srs[a].box - S.srs[b].box || S.srs[a].due - S.srs[b].due);
+  return Object.keys(S.srs).filter(k => S.srs[k].due <= t && !offProgress(k)).sort((a, b) => S.srs[a].box - S.srs[b].box || S.srs[a].due - S.srs[b].due);
 }
 function dailyPlan() {
   let list = dueItems().slice(0, 12);
   if (list.length < 8) {
-    const weak = Object.keys(S.srs).filter(k => !list.includes(k)).sort((a, b) => (S.srs[a].box + accOf(a)) - (S.srs[b].box + accOf(b))).slice(0, 8 - list.length);
+    const weak = Object.keys(S.srs).filter(k => !list.includes(k) && !offProgress(k)).sort((a, b) => (S.srs[a].box + accOf(a)) - (S.srs[b].box + accOf(b))).slice(0, 8 - list.length);
     list = list.concat(weak);
   }
   // un seul item de grille par séance maximum ×3 (ils sont longs)
@@ -1694,7 +1700,7 @@ function renderLab() {
   $$('#v-lab .tool').forEach(b => b.onclick = () => openLab(b.dataset.t));
 }
 function openLab(t) {
-  let presets = LESSONS.filter(l => l.type === t);
+  let presets = LESSONS.concat(OFF_LESSONS).filter(l => l.type === t);
   if (!presets.length) { const th = {mode:'modes', keysq:'keys', guide:'guide', sub:'sub'}[t];
     presets = [{title:'Tous niveaux', unit:{c:TYPE_COLOR[t]}, p:{}, gen:th ? themeById(th).quiz : () => GEN[t]({})}]; }
   const weakKeys = Object.keys(S.srs).filter(k => k.startsWith(PREFIX[t] + ':')).sort((a, b) => accOf(a) - accOf(b)).slice(0, 8);
@@ -1890,7 +1896,7 @@ function check() {
   let gain = 0;
   if (full) { P.combo++; P.maxCombo = Math.max(P.maxCombo, P.combo); S.c.bestCombo = Math.max(S.c.bestCombo, P.combo); sfx('ok'); }
   else { P.combo = 0; sfx('ko'); }
-  if (k) { gain = award(Math.round(q.xp * (n > 1 ? k / n * (full ? 1.3 : 1) : 1) * mult(P.combo) * (P.hintUsed ? .5 : 1)), $('#plPlay')); P.xp += gain; }
+  if (k && !(q.items || []).some(offProgress)) { gain = award(Math.round(q.xp * (n > 1 ? k / n * (full ? 1.3 : 1) : 1) * mult(P.combo) * (P.hintUsed ? .5 : 1)), $('#plPlay')); P.xp += gain; }
   if (!multi(q)) $$('#plChoices .ch').forEach(b => { if (b.dataset.id === q.ans[0]) b.classList.add('ok'); else if (b.dataset.id === P.filled[0]) b.classList.add('ko'); });
   const timed = P.cfg.mode === 'chrono' || P.cfg.mode === 'survie';
   const last = P.cfg.total !== Infinity && P.i + 1 >= P.cfg.total;
@@ -1922,7 +1928,7 @@ function endSession(early) {
   if (cfg.kind === 'theme' && !early) { const tr = themeResult(cfg.theme.id, acc); stars = tr.stars; prevStars = tr.prev; }
   if (cfg.kind === 'daily' && !early && S.dailyDone !== today()) { S.dailyDone = today(); S.c.daily++; bonus += award(40); }
   const timed = cfg.mode === 'chrono' || cfg.mode === 'survie';
-  if (timed) { const k = `at:${cfg.labType}:${cfg.mode}`; rec = S.rec[k] || 0; if (P.okQ > rec) { S.rec[k] = P.okQ; newRec = true; } bonus += award(P.okQ * 3); }
+  if (timed) { const k = `at:${cfg.labType}:${cfg.mode}`; rec = S.rec[k] || 0; if (P.okQ > rec) { S.rec[k] = P.okQ; newRec = true; } if (!(RHYTHM_PA_OFF && ['rhythmq', 'comp'].includes(cfg.labType))) bonus += award(P.okQ * 3); }
   save(); checkBadges();
   P.done = true; P.q = null; updateTop();
   const up = uniq(Object.entries(P.deltas).filter(([, d]) => d > 0).map(([k]) => k)), down = uniq(Object.entries(P.deltas).filter(([, d]) => d < 0).map(([k]) => k));
@@ -2851,7 +2857,7 @@ function paTick() {
     if (PA.idx >= ch.bars.length) {
       PA.idx = 0; PA.chorus++;
       S.c.choruses = (S.c.choruses || 0) + 1;
-      PA.uiT.push(setTimeout(() => { award(6); save(); checkBadges(); const e = $('#paChorus'); if (e) e.textContent = PA.chorus + 1; }, Math.max(0, (PA.nextT - ctx.currentTime) * 1000)));
+      PA.uiT.push(setTimeout(() => { if (!RHYTHM_PA_OFF) award(6); save(); checkBadges(); const e = $('#paChorus'); if (e) e.textContent = PA.chorus + 1; }, Math.max(0, (PA.nextT - ctx.currentTime) * 1000)));
     }
   }
 }
@@ -3233,11 +3239,11 @@ function tapEnd(aborted) {
   const mean = offs.length ? offs.reduce((a, b) => a + b, 0) / offs.length * 1000 : 0;
   const stars = acc >= .9 ? 3 : acc >= .75 ? 2 : acc >= .55 ? 1 : 0, r = S.rhythms[RL.id] || {}, prev = r.stars || 0;
   S.rhythms[RL.id] = {stars:Math.max(prev, stars), best:Math.max(r.best || 0, acc)};
-  const gain = award(Math.round(8 + acc * 20 + Math.max(0, stars - prev) * 20));
+  const gain = RHYTHM_PA_OFF ? 0 : award(Math.round(8 + acc * 20 + Math.max(0, stars - prev) * 20));
   srsUpdate('ry:' + RL.id, acc >= .75); save(); checkBadges();
   if (stars > prev) { confetti(); sfx('win'); }
   $('#tapPanel').innerHTML = `<div class="tapres"><div><b class="disp">${Math.round(acc * 100)}%</b><span>de précision</span></div><div class="st big">${starsHtml(stars)}</div>
-    <p class="muted">${offs.length ? (Math.abs(mean) < 15 ? 'Pile dans le temps.' : mean < 0 ? `En avance de ${Math.round(-mean)} ms en moyenne : laisse respirer.` : `En retard de ${Math.round(mean)} ms en moyenne : anticipe un peu.`) : 'Aucun coup reconnu.'} ${extra > 0 ? `${extra} coup${extra > 1 ? 's' : ''} en trop.` : ''} +${gain} XP</p>
+    <p class="muted">${offs.length ? (Math.abs(mean) < 15 ? 'Pile dans le temps.' : mean < 0 ? `En avance de ${Math.round(-mean)} ms en moyenne : laisse respirer.` : `En retard de ${Math.round(mean)} ms en moyenne : anticipe un peu.`) : 'Aucun coup reconnu.'} ${extra > 0 ? `${extra} coup${extra > 1 ? 's' : ''} en trop.` : ''}${gain ? ` +${gain} XP` : ''}</p>
     <button class="btn primary" id="tapGo">Recommencer</button></div>`;
   $('#tapGo').onclick = tapStart;
 }
@@ -3732,7 +3738,8 @@ function missions() {
   if (plan.length) M.push({id:'daily', step:'Réviser', t:'Set du jour', sub:`${plan.length} rappels choisis par la mémoire espacée`, done:S.dailyDone === today() || !!a.daily, go:startDaily, c:'#f2b632'});
   M.push({id:'lesson', step:'Apprendre', t:nl.title, sub:`Leçon ${nl.unit.n}.${nl.idx + 1} du parcours`, done:!!a.lesson, go:() => openLesson(nl.id), c:nl.unit.c});
   if (ap) { const la = a.apply && S.lastApp && S.lastApp.d === today() ? S.lastApp.a : ap; M.push({id:'apply', step:'Appliquer', t:appTitle(la), sub:a.apply ? 'Application réussie aujourd\'hui' : la.why, done:!!a.apply, go:() => openApp(la), c:appColor(la)}); }
-  M.push(even ? {id:'play', step:'Jouer', t:'2 chorus en play-along', sub:`${getChart(S.pa.id).t}, avec l'aide à l'impro`, done:(a.play || 0) >= 2, go:() => go('play'), c:'#ff8a3d'}
+  if (RHYTHM_PA_OFF) { if (plan.length) M.push({id:'explore', step:'Explorer', t:'Un labo interactif', sub:'Choisis un thème et manipule', done:!!a.theme, go:() => go('themes'), c:'#ef6fd0'}); }
+  else M.push(even ? {id:'play', step:'Jouer', t:'2 chorus en play-along', sub:`${getChart(S.pa.id).t}, avec l'aide à l'impro`, done:(a.play || 0) >= 2, go:() => go('play'), c:'#ff8a3d'}
     : {id:'rhythm', step:'Groover', t:'Un défi de rythme', sub:`${RHYTHMS[RL.id].n} : tape le motif avec l'orchestre`, done:!!a.rhythm, go:() => go('rhythm'), c:'#ff3d81'});
   if (!plan.length) M.splice(1, 0, {id:'explore', step:'Explorer', t:'Un labo interactif', sub:'Choisis un thème et manipule', done:!!a.theme, go:() => go('themes'), c:'#ef6fd0'});
   return M.slice(0, 4);
@@ -3811,7 +3818,7 @@ function decorate(v) {
     const thDone = THEMES.filter(t => themeStars(t.id)).length, rhSt = RH_ORDER.reduce((s, r) => s + ((S.rhythms[r] || {}).stars || 0), 0), lessons = LESSONS.filter(l => starsOf(l)).length;
     if (k) k.insertAdjacentHTML('afterend', `<div class="modsum">
       ${[['path', 'Parcours', `${lessons}/${LESSONS.length}`, 'leçons validées', '#2fd0b0'], ['themes', 'Thèmes', `${thDone}/${THEMES.length}`, 'défis réussis', '#ef6fd0'], ['rhythm', 'Rythmes', `${rhSt}/${RH_ORDER.length * 3}`, 'étoiles de groove', '#ff3d81'], ['play', 'Play-along', S.c.choruses || 0, 'chorus joués', '#ff8a3d'], ['lab', 'Atelier', Object.keys(S.rec).length, 'records établis', '#5b8cff'], ['today', 'Programme', Object.keys(S.fullDays).length, 'journées complètes', '#f2b632']]
-        .map(([v2, n, b, s, c]) => `<button class="modc" data-v3="${v2}" style="--c:${c}"><span>${n}</span><b>${b}</b><small>${s}</small></button>`).join('')}</div>`);
+        .filter(([v2]) => !(RHYTHM_PA_OFF && (v2 === 'rhythm' || v2 === 'play'))).map(([v2, n, b, s, c]) => `<button class="modc" data-v3="${v2}" style="--c:${c}"><span>${n}</span><b>${b}</b><small>${s}</small></button>`).join('')}</div>`);
     $$('#v-stats [data-v3]').forEach(b => b.onclick = () => go(b.dataset.v3));
   }
 }
@@ -3828,18 +3835,18 @@ function decorate(v) {
 renderToday = function () {
   const L = levelOf(S.xp), a = xpFor(L), b = xpFor(L + 1), lg = S.log[today()] || {xp:0};
   const plan = dailyPlan(), M = missions(), nxt = M.find(m => !m.done), doneN = M.filter(m => m.done).length;
-  const weak = Object.keys(S.srs).filter(k => S.srs[k].tot >= 2 && accOf(k) < .9).sort((x, y) => accOf(x) - accOf(y)).slice(0, 8);
+  const weak = Object.keys(S.srs).filter(k => S.srs[k].tot >= 2 && accOf(k) < .9 && !offProgress(k)).sort((x, y) => accOf(x) - accOf(y)).slice(0, 8);
   const st = streak(), first = !S.c.sessions && !S.welcomed;
   const headline = !nxt ? 'Programme du jour bouclé.' : doneN ? 'On continue le programme.' : first ? 'Bienvenue au studio.' : 'Ton programme du jour est prêt.';
-  const lead = !nxt ? 'Tout est fait pour aujourd\'hui. Tu peux jouer librement, explorer un thème ou rejouer un set : chaque réponse renforce ta mémoire.'
-    : first ? 'Chaque jour, quatre étapes : réviser, apprendre, appliquer, jouer. L\'application choisit pour toi ce qui fera le plus progresser ton oreille.'
+  const lead = !nxt ? `Tout est fait pour aujourd'hui. Tu peux ${RHYTHM_PA_OFF ? 'rejouer un set ou explorer un thème' : 'jouer librement, explorer un thème ou rejouer un set'} : chaque réponse renforce ta mémoire.`
+    : first ? `Chaque jour, ${RHYTHM_PA_OFF ? `${['', 'une', 'deux', 'trois', 'quatre'][M.length]} étapes : ${M.map(m => m.step.toLowerCase()).join(', ')}` : 'quatre étapes : réviser, apprendre, appliquer, jouer'}. L'application choisit pour toi ce qui fera le plus progresser ton oreille.`
     : `Étape ${doneN + 1} sur ${M.length} : ${nxt.step.toLowerCase()}. ${nxt.sub}.`;
   $('#v-today').innerHTML = `
     <div class="hero">
       <div>
         <h1>${greeting()}<br>${headline}</h1>
         <p class="lead">${lead}</p>
-        <div class="ctas">${nxt ? `<button class="btn primary lg" id="goNxt">${nxt.step} : ${nxt.t}</button>` : `<button class="btn primary lg" id="goPlay">Jouer librement</button>`}<button class="btn lg ghost" id="goThemes">Explorer un thème</button></div>
+        <div class="ctas">${nxt ? `<button class="btn primary lg" id="goNxt">${nxt.step} : ${nxt.t}</button>` : RHYTHM_PA_OFF ? (plan.length ? `<button class="btn primary lg" id="goDaily3">Rejouer un set de révision</button>` : '') : `<button class="btn primary lg" id="goPlay">Jouer librement</button>`}<button class="btn lg ghost" id="goThemes">Explorer un thème</button></div>
         <div class="facts">
           <div class="fact"><b>${st}</b><span>${st > 1 ? 'jours' : 'jour'} d'affilée</span></div>
           <div class="fact"><b>${lg.xp}<small style="font-size:16px;color:var(--mute)"> / ${S.set.goal}</small></b><span>XP aujourd'hui</span><div class="bar"><i style="width:${Math.min(100, lg.xp / S.set.goal * 100)}%"></i></div></div>
@@ -3853,8 +3860,8 @@ renderToday = function () {
     </div>
     ${first ? `<div class="panel welcome"><div class="ptitle">Comment progresser ici</div><div class="wsteps">
       <div><b>1. Apprendre</b><span>Le parcours guidé et les thèmes t'expliquent chaque notion, de l'intervalle au voicing.</span></div>
-      <div><b>2. Pratiquer</b><span>L'atelier et les rythmes te font répéter en défi, jusqu'à ce que ça devienne réflexe.</span></div>
-      <div><b>3. Jouer</b><span>Le play-along t'accompagne avec un vrai trio, pour appliquer tout ça au piano.</span></div></div>
+      <div><b>2. Pratiquer</b><span>${RHYTHM_PA_OFF ? 'L\'atelier te fait' : 'L\'atelier et les rythmes te font'} répéter en défi, jusqu'à ce que ça devienne réflexe.</span></div>
+      ${RHYTHM_PA_OFF ? '<div><b>3. Réviser</b><span>Le set du jour te repropose chaque élément au bon moment, avant que ta mémoire ne le perde.</span></div>' : '<div><b>3. Jouer</b><span>Le play-along t\'accompagne avec un vrai trio, pour appliquer tout ça au piano.</span></div>'}</div>
       <button class="btn ghost" id="wOk">Compris</button></div>` : ''}
     <div class="row2">
       <div class="panel progm"><div class="ptitle">Programme du jour</div><p class="psub">Une étape de chaque espace : c'est ce mélange qui fait progresser le plus vite.</p>
@@ -3868,7 +3875,7 @@ renderToday = function () {
           : `<ol>${curUnit().lessons.slice(0, 4).map(l => `<li><i style="background:${l.unit.c}"></i>${l.title}<small>${TYPE_LABEL[l.type]}</small></li>`).join('')}</ol><button class="btn primary" id="goNext2">Commencer</button>`}
       </div>
     </div>
-    <div class="panel" style="margin-top:20px"><div class="ptitle">Mettre le module ${curUnit().n} en pratique</div><p class="psub">${curUnit().title} : trois façons d'appliquer ce que tu apprends, ailleurs dans le studio.</p>
+    <div class="panel" style="margin-top:20px"><div class="ptitle">Mettre le module ${curUnit().n} en pratique</div><p class="psub">${curUnit().title} : ${unitApps(curUnit()).length > 2 ? 'trois' : 'deux'} façons d'appliquer ce que tu apprends, ailleurs dans le studio.</p>
       <div class="appgrid three">${unitApps(curUnit()).map(x => appCard(x)).join('')}</div></div>
     <div class="row2">
       <div class="panel"><div class="ptitle">Maîtrise</div><p class="psub">Mémoire à long terme, par compétence.</p>${skillBars()}</div>
@@ -3884,6 +3891,7 @@ renderToday = function () {
   const w = $('#wOk'); if (w) w.onclick = () => { S.welcomed = true; save(); renderToday(); };
   $$('#v-today [data-m]').forEach(b => b.onclick = () => M[+b.dataset.m].go());
   const d2 = $('#goDaily2'); if (d2) d2.onclick = startDaily;
+  const d3 = $('#goDaily3'); if (d3) d3.onclick = startDaily;
   const n2 = $('#goNext2'); if (n2) n2.onclick = () => openLesson(nextLesson().id);
   const gw = $('#goWeak'); if (gw) gw.onclick = () => { const list = shuffle(weak.concat(weak)).slice(0, 12); startSession({title:'Points à travailler', kind:'review', total:list.length, next:i => reviewQ(list[i])}); };
   bindApps($('#v-today'));
@@ -4154,6 +4162,30 @@ Object.assign(APPLY, {
        {k:'theme', id:'voicings', t:'Atelier de voicings', why:'Essaie quartal et upper structures sur la même dominante.'},
        {k:'rhythm', id:'afrobeat', t:'Afrobeat', why:'Un groove ouvert pour tes voicings modaux.'}],
 });
+/* ---------- rythmes & play-along hors progression (temporaire) ---------- */
+if (RHYTHM_PA_OFF) {
+  // module X « Time & comping » retiré du parcours (ses leçons restent dans l'atelier)
+  const ui = UNITS.findIndex(u => u.id === 'u10');
+  if (ui >= 0) {
+    const [u10] = UNITS.splice(ui, 1);
+    u10.lessons.forEach(l => { const j = LESSONS.indexOf(l); if (j >= 0) LESSONS.splice(j, 1); OFF_LESSONS.push(l); });
+    const u11 = UNITS.find(u => u.id === 'u11'); if (u11) u11.n = 'X';
+  }
+  // compétence « Rythmes » et badges liés retirés
+  const si = SKILLS.findIndex(s => s.id === 'ry'); if (si >= 0) SKILLS.splice(si, 1);
+  for (let i = BADGES.length - 1; i >= 0; i--) if (['u10', 'clave', 'world', 'jam', 'jam100'].includes(BADGES[i][0])) BADGES.splice(i, 1);
+  BADGES.forEach(b => { if (b[0] === 'u11') b[3] = 'Terminer le module X'; if (b[0] === 'jazzman') b[3] = 'Valider tous les modules'; });
+  // plus de rythme ni de play-along dans les applications proposées
+  const EXTRA = {
+    u2:{k:'lab', t:'degree', mode:'chrono', title:'Chrono degrés', why:'60 secondes pour situer un maximum de notes dans la tonalité.'},
+    u4:{k:'lab', t:'prog', mode:'survie', title:'Survie : grilles', why:'Combien de grilles retrouvées sans te tromper ?'},
+    u5:{k:'lab', t:'pattern', mode:'chrono', title:'Chrono enchaînements', why:'60 secondes pour reconnaître un maximum de cadences.'},
+    u6:{k:'lab', t:'tension', mode:'survie', title:'Survie : tensions', why:'Combien de tensions reconnues d\'affilée ?'},
+    u9:{k:'lab', t:'secdom', mode:'survie', title:'Survie : dominantes secondaires', why:'Combien de V7/x reconnus d\'affilée ?'},
+    u11:{k:'lab', t:'mode', mode:'chrono', title:'Chrono modes', why:'60 secondes pour nommer un maximum de modes.'},
+  };
+  Object.keys(APPLY).forEach(id => { APPLY[id] = APPLY[id].filter(a => a.k !== 'play' && a.k !== 'rhythm'); if (EXTRA[id]) APPLY[id].push(EXTRA[id]); });
+}
 /* ---------- le cours de chaque module ---------- */
 const COURS = {
   u1:{intro:'L\'oreille relative commence par mesurer des écarts. Chaque intervalle a une couleur propre ; une fois mémorisée, elle te permet de retrouver n\'importe quelle mélodie à partir d\'une note de départ.',
