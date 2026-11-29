@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import request from "supertest";
 import { bootstrapAdmin, setupTestApp } from "./helpers";
-import { internalTokenMatches } from "../internal/accounts";
+import { internalTokenMatches } from "../internal/token";
 
 const TOKEN = "t".repeat(40);
 let t: Awaited<ReturnType<typeof setupTestApp>>;

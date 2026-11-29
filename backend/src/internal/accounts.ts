@@ -1,7 +1,7 @@
-import crypto from "node:crypto";
 import { Router } from "express";
 import { prisma } from "../db/prisma";
 import { BOOTSTRAP_USER_ID, SYSTEM_CONFIG_ID } from "../auth/bootstrap";
+import { internalTokenMatches } from "./token";
 
 /**
  * Liste des comptes pour le tableau de bord server-control, appelé directement
@@ -12,17 +12,6 @@ import { BOOTSTRAP_USER_ID, SYSTEM_CONFIG_ID } from "../auth/bootstrap";
  * - requête passée par un proxy (X-Forwarded-For / X-Real-IP) refusée.
  * Aucun secret (hash, sessionVersion) n'est renvoyé.
  */
-export const MIN_INTERNAL_TOKEN_LENGTH = 32;
-
-export function internalTokenMatches(expected: string | undefined, authorization: string | undefined) {
-  const secret = (expected ?? "").trim();
-  if (secret.length < MIN_INTERNAL_TOKEN_LENGTH) return false;
-  const m = /^Bearer (.+)$/.exec(authorization ?? "");
-  if (!m) return false;
-  const sha = (s: string) => crypto.createHash("sha256").update(s).digest();
-  return crypto.timingSafeEqual(sha(m[1].trim()), sha(secret));
-}
-
 export const internalRouter = Router();
 
 internalRouter.get("/accounts", async (req, res) => {
