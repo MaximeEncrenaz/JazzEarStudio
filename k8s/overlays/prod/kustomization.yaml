@@ -5,9 +5,9 @@ resources:
   - ../../base
 images:
   - name: ghcr.io/GHUSER/jazzear-backend
-    newTag: IMAGE_TAG
+    newTag: "IMAGE_TAG"
   - name: ghcr.io/GHUSER/jazzear-frontend
-    newTag: IMAGE_TAG
+    newTag: "IMAGE_TAG"
 patches:
   - target: { kind: Ingress, name: jazzear }
     patch: |-
