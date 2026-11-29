@@ -23,3 +23,20 @@ samples/            un dossier par instrument (nom = clé dans le code)
   ebass/            basse électrique
   kit/              batterie & percussions
 ```
+
+## Déploiement (k3s)
+
+Convention commune `deploiement-k8s` : image nginx statique (`frontend/Dockerfile`) publiée sur
+`ghcr.io/<owner>/jazzear-frontend:<sha12>`, manifestes Kustomize dans `k8s/`, pipeline
+`.github/workflows/ci-cd.yml` : test → build → intégration → prod (validation manuelle).
+
+| Environnement | URL |
+|---|---|
+| intégration | https://integ.jazz.madmachinemax.cloud |
+| prod | https://jazz.madmachinemax.cloud |
+
+Pré-requis (une fois) : enregistrements DNS des deux hôtes vers le VPS, secrets du dépôt
+`VPS_SSH_KEY`, `VPS_HOST`, `VPS_KNOWN_HOSTS`, environnements GitHub `integration` et
+`production` (relecteur obligatoire), image ghcr.io rendue publique après le premier build.
+
+Vérifications locales : `node scripts/check.mjs` et `kubectl kustomize k8s/overlays/integration`.

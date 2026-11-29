@@ -1,0 +1,36 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: jazzear-frontend
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: jazzear-frontend }
+  template:
+    metadata:
+      labels: { app: jazzear-frontend }
+    spec:
+      containers:
+        - name: frontend
+          image: ghcr.io/GHUSER/jazzear-frontend:latest
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet: { path: /, port: 8080 }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /, port: 8080 }
+            periodSeconds: 30
+            failureThreshold: 3
+          resources:
+            requests: { cpu: 20m, memory: 32Mi }
+            limits: { memory: 128Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: jazzear-frontend
+spec:
+  selector: { app: jazzear-frontend }
+  ports:
+    - { port: 80, targetPort: 8080 }

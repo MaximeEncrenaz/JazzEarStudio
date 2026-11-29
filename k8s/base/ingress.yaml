@@ -1,0 +1,19 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: jazzear
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts: [CHANGE.ME]
+      secretName: jazzear-tls
+  rules:
+    - host: CHANGE.ME
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: jazzear-frontend, port: { number: 80 } }

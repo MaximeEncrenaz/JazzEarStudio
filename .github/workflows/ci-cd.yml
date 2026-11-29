@@ -1,0 +1,103 @@
+name: CI-CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.22.1"
+      - name: Vérifie index.html et les samples
+        run: node scripts/check.mjs
+      - name: Rend les overlays Kustomize
+        run: |
+          set -euo pipefail
+          for o in integration prod; do
+            out=$(kubectl kustomize "k8s/overlays/$o")
+            echo "$out" | grep -q "namespace: $o"
+            # toutes les ressources doivent être préfixées par le nom de l'app
+            bad=$(echo "$out" | awk '/^metadata:/{m=1;next} m&&/^  name:/{print $2;m=0}' | grep -v '^jazzear' || true)
+            if [ -n "$bad" ]; then echo "Ressources non préfixées : $bad"; exit 1; fi
+            echo "$out" | grep -q "host: .*jazz.madmachinemax.cloud"
+          done
+
+  build:
+    needs: test
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+    strategy:
+      matrix:
+        component: [frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - id: meta
+        run: |
+          echo "owner=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+          echo "tag=${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        if: github.event_name != 'pull_request'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.component }}/Dockerfile
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ghcr.io/${{ steps.meta.outputs.owner }}/jazzear-${{ matrix.component }}:${{ steps.meta.outputs.tag }}
+          cache-from: type=gha,scope=${{ matrix.component }}
+          cache-to: type=gha,scope=${{ matrix.component }},mode=max
+
+  deploy-integration:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: integration
+      url: https://integ.jazz.madmachinemax.cloud
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/deploy
+        with:
+          overlay: integration
+          namespace: integration
+          tag: ${{ needs.build.outputs.tag }}
+          ssh_key: ${{ secrets.VPS_SSH_KEY }}
+          ssh_host: ${{ secrets.VPS_HOST }}
+          known_hosts: ${{ secrets.VPS_KNOWN_HOSTS }}
+
+  deploy-prod:
+    needs: [build, deploy-integration]
+    runs-on: ubuntu-24.04
+    environment:
+      name: production          # relecteur obligatoire = validation manuelle
+      url: https://jazz.madmachinemax.cloud
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/deploy
+        with:
+          overlay: prod
+          namespace: prod
+          tag: ${{ needs.build.outputs.tag }}
+          ssh_key: ${{ secrets.VPS_SSH_KEY }}
+          ssh_host: ${{ secrets.VPS_HOST }}
+          known_hosts: ${{ secrets.VPS_KNOWN_HOSTS }}
