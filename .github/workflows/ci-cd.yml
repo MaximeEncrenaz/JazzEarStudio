@@ -23,8 +23,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24.22.1"
-      - name: Vérifie index.html et les samples
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Vérifie index.html, account.js et les samples
         run: node scripts/check.mjs
+      - name: Backend (dépendances, types, tests sur SQLite)
+        run: |
+          npm --prefix backend ci
+          npm --prefix backend run typecheck
+          npm --prefix backend test
       - name: Rend les overlays Kustomize
         run: |
           set -euo pipefail
@@ -35,6 +42,7 @@ jobs:
             bad=$(echo "$out" | awk '/^metadata:/{m=1;next} m&&/^  name:/{print $2;m=0}' | grep -v '^jazzear' || true)
             if [ -n "$bad" ]; then echo "Ressources non préfixées : $bad"; exit 1; fi
             echo "$out" | grep -q "host: .*jazz.madmachinemax.cloud"
+            echo "$out" | grep -q "value: https://.*jazz.madmachinemax.cloud"   # FRONTEND_URL patchée
           done
 
   build:
@@ -44,7 +52,7 @@ jobs:
       tag: ${{ steps.meta.outputs.tag }}
     strategy:
       matrix:
-        component: [frontend]
+        component: [backend, frontend]
     steps:
       - uses: actions/checkout@v4
       - id: meta

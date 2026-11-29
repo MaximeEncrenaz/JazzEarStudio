@@ -1,4 +1,4 @@
-// Vérifications sans dépendance : syntaxe du JavaScript embarqué dans index.html
+// Vérifications sans dépendance : syntaxe du JavaScript embarqué dans index.html et de account.js
 // et présence des dossiers de samples référencés.
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { Script } from "node:vm";
@@ -21,5 +21,10 @@ for (const d of dirs) {
   else if (!readdirSync(d).some((f) => f.endsWith(".mp3"))) fail(`${d}/ ne contient aucun .mp3`);
 }
 
+// account.js : chargé par index.html, syntaxe vérifiée aussi.
+if (!html.includes('<script src="account.js"></script>')) fail("index.html ne charge pas account.js");
+try { new Script(readFileSync("account.js", "utf8"), { filename: "account.js" }); }
+catch (e) { fail(`erreur de syntaxe dans account.js : ${e.message}`); }
+
 if (failed) process.exit(1);
-console.log(`✓ ${scripts.length} script(s) valides, ${dirs.size} dossiers de samples présents`);
+console.log(`✓ ${scripts.length} script(s) + account.js valides, ${dirs.size} dossiers de samples présents`);

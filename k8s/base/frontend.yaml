@@ -15,6 +15,8 @@ spec:
           image: ghcr.io/GHUSER/jazzear-frontend:latest
           ports:
             - containerPort: 8080
+          env:
+            - { name: BACKEND_URL, value: "jazzear-backend:8000" }  # nginx relaie /api/
           readinessProbe:
             httpGet: { path: /, port: 8080 }
             periodSeconds: 10

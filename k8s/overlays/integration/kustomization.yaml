@@ -4,6 +4,8 @@ namespace: integration
 resources:
   - ../../base
 images:
+  - name: ghcr.io/GHUSER/jazzear-backend
+    newTag: IMAGE_TAG
   - name: ghcr.io/GHUSER/jazzear-frontend
     newTag: IMAGE_TAG
 patches:
@@ -11,3 +13,15 @@ patches:
     patch: |-
       - { op: replace, path: /spec/tls/0/hosts/0, value: integ.jazz.madmachinemax.cloud }
       - { op: replace, path: /spec/rules/0/host, value: integ.jazz.madmachinemax.cloud }
+  # Variable ciblée par son nom (strategic merge), pas par index.
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: { name: jazzear-backend }
+      spec:
+        template:
+          spec:
+            containers:
+              - name: backend
+                env:
+                  - { name: FRONTEND_URL, value: "https://integ.jazz.madmachinemax.cloud" }

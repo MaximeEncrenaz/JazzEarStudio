@@ -735,7 +735,7 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:-1}
     <section id="v-rhythm" class="hidden"></section>
     <section id="v-lab" class="hidden"></section>
     <section id="v-stats" class="hidden"></section>
-    <div class="foot">Échantillons : piano Steinway B, vibraphone, batterie et percussions de la Versilian Community Sample Library (CC0) ; piano électrique, contrebasse et basse électrique MusyngKite (CC BY-SA 3.0, via midi-js-soundfonts). Ta progression est enregistrée dans ce navigateur.</div>
+    <div class="foot">Échantillons : piano Steinway B, vibraphone, batterie et percussions de la Versilian Community Sample Library (CC0) ; piano électrique, contrebasse et basse électrique MusyngKite (CC BY-SA 3.0, via midi-js-soundfonts). <span id="progressNote">Ta progression est enregistrée dans ce navigateur.</span></div>
   </main>
 </div>
 <nav class="tabbar" id="tabbar"></nav>
@@ -744,7 +744,8 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:-1}
 <div class="sheet" id="sheet"><div class="sheet-in"><div class="fb" id="sheetFb"></div><div class="acts" id="sheetAct"></div></div></div>
 
 <script>
-(() => {
+// Démarrage différé : account.js vérifie la session et récupère la progression du compte avant.
+window.__jazzStart = () => {
 /* ============================================================
    OUTILS
    ============================================================ */
@@ -901,7 +902,7 @@ try { S = JSON.parse(localStorage.getItem(KEY)); } catch(e) {}
     S = d; if (old && old.xp) S.xp = old.xp;
   } else S = {...d, ...S, set:{...d.set, ...(S.set||{})}, c:{...d.c, ...(S.c||{})}};
 }
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} if (window.JazzAccount) window.JazzAccount.changed(); };
 const logDay = () => { const t = today(); return S.log[t] || (S.log[t] = {xp:0, q:0, ok:0, sec:0}); };
 
 /* ============================================================
@@ -4279,7 +4280,14 @@ renderLoad();
 if (INST[S.set.sound]) loadInst(S.set.sound);
 window.__oreille = {get an() { return analyser; }, get S() { return S; }, GEN, LESSONS, reviewQ, startSession, get P() { return P; }, openApp:a => openApp(a), endSession:e => endSession(e)};
 
-})();
+};
+</script>
+<script src="account.js"></script>
+<script>
+// Sans backend (python -m http.server), account.js bascule en mode local : progression dans le navigateur.
+(window.JazzAccount ? window.JazzAccount.boot() : Promise.resolve())
+  .catch(e => console.error('[compte]', e))
+  .then(() => { window.__jazzStart(); if (window.JazzAccount) window.JazzAccount.afterStart(); });
 </script>
 </body>
 </html>

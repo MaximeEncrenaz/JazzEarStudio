@@ -14,3 +14,12 @@ node_modules/
 *.key
 id_rsa*
 id_ed25519*
+
+# Backend
+backend/dist/
+backend/data/
+backend/src/generated/
+backend/.prisma-work-*/
+*.db
+*.db-wal
+*.db-shm

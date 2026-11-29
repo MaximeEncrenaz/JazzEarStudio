@@ -1,4 +1,15 @@
+# Liste blanche : seuls les fichiers nécessaires aux images entrent dans le contexte.
 *
 !index.html
+!account.js
 !samples/
 !frontend/nginx.conf
+!backend/package.json
+!backend/package-lock.json
+!backend/tsconfig.json
+!backend/docker-entrypoint.sh
+!backend/prisma/
+!backend/scripts/
+!backend/src/
+backend/src/generated
+backend/src/__tests__

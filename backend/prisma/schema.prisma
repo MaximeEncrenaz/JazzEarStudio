@@ -1,0 +1,94 @@
+// Convention « base-de-donnees » : Prisma + SQLite, un seul écrivain.
+// Migrations versionnées dans migrations/sqlite/ (voir scripts/prisma.cjs).
+
+generator client {
+  provider      = "prisma-client-js"
+  output        = "../src/generated/client"
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x", "linux-musl-arm64-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                String    @id @default(uuid())
+  email             String    @unique
+  name              String
+  passwordHash      String    @default("")
+  role              String    @default("USER") // USER | ADMIN (validé par zod)
+  isActive          Boolean   @default(true)
+  mustResetPassword Boolean   @default(false)
+  // Incrémenté à chaque changement de mot de passe / désactivation :
+  // invalide les sessions en cours.
+  sessionVersion    Int       @default(0)
+  lastLoginAt       DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  progress Progress?
+  days     DailyActivity[]
+  audit    AuditLog[]
+}
+
+// Progression d'un utilisateur : l'état complet de l'application (JSON
+// sérialisé, identique à ce que le navigateur gardait dans localStorage) et
+// quelques compteurs extraits pour l'administration.
+model Progress {
+  id         String   @id @default(uuid())
+  userId     String   @unique
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  state      String
+  xp         Int      @default(0)
+  answers    Int      @default(0)
+  correct    Int      @default(0)
+  bestCombo  Int      @default(0)
+  sessions   Int      @default(0)
+  seconds    Int      @default(0)
+  lessons    Int      @default(0)
+  lastActive Int?     // numéro du dernier jour d'activité (jours depuis 1970, heure locale)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+// Une ligne par utilisateur et par jour d'entraînement (extrait de state.log).
+model DailyActivity {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day       Int      // jours depuis 1970, heure locale du navigateur
+  xp        Int      @default(0)
+  questions Int      @default(0)
+  correct   Int      @default(0)
+  seconds   Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, day])
+  @@index([day])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action    String
+  details   String?  // JSON sérialisé
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+// Ligne unique de configuration système (id = "default").
+model SystemConfig {
+  id                               String    @id @default("default")
+  authEnabled                      Boolean   @default(false)
+  registrationEnabled              Boolean   @default(false)
+  bootstrapSetupCodeHash           String?
+  bootstrapSetupCodeIssuedAt       DateTime?
+  bootstrapSetupCodeExpiresAt      DateTime?
+  bootstrapSetupCodeFailedAttempts Int       @default(0)
+  createdAt                        DateTime  @default(now())
+  updatedAt                        DateTime  @updatedAt
+}
