@@ -1,0 +1,45 @@
+{
+  "name": "jazzear-backend",
+  "private": true,
+  "description": "Jazz Ear Studio : comptes utilisateurs et suivi de progression",
+  "engines": {
+    "node": ">=24.20.0"
+  },
+  "type": "commonjs",
+  "scripts": {
+    "prisma": "node scripts/prisma.cjs",
+    "db:migrate": "node scripts/prisma.cjs migrate deploy",
+    "db:new-migration": "node scripts/prisma.cjs migrate dev --create-only --name",
+    "generate": "node scripts/prisma.cjs generate",
+    "postinstall": "node scripts/prisma.cjs generate",
+    "build": "tsc",
+    "dev": "node scripts/prisma.cjs migrate deploy && tsx watch src/index.ts",
+    "start": "node dist/index.js",
+    "admin:recover": "node scripts/admin-recover.cjs",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@prisma/client": "5.22.0",
+    "bcrypt": "^6.0.0",
+    "croner": "^9.1.0",
+    "dotenv": "^17.2.3",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.2.1",
+    "helmet": "^8.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "prisma": "5.22.0",
+    "zod": "^4.1.12"
+  },
+  "devDependencies": {
+    "@types/bcrypt": "^6.0.0",
+    "@types/express": "^5.0.5",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/node": "^24.10.1",
+    "@types/supertest": "^6.0.3",
+    "supertest": "^7.1.4",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
+  }
+}

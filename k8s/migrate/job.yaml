@@ -1,0 +1,42 @@
+# Lancé par deploy.sh, backend arrêté, avant la mise à jour de l'application.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: jazzear-migrate
+  labels: { app.kubernetes.io/part-of: jazzear }
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      securityContext:
+        fsGroup: 1001
+      containers:
+        - name: migrate
+          image: ghcr.io/GHUSER/jazzear-backend:IMAGE_TAG
+          command: ["sh", "-c"]
+          args:
+            - |
+              set -eu
+              cd /app
+              # Prisma ne rend pas toujours la main : on surveille sa sortie et
+              # on quitte dès le message de succès (la fin du script arrête le conteneur).
+              node node_modules/prisma/build/index.js migrate deploy > /tmp/migrate.log 2>&1 &
+              pid=$!
+              n=0
+              while [ $n -lt 120 ]; do
+                if grep -Eq "successfully applied|No pending migrations" /tmp/migrate.log; then break; fi
+                if [ ! -d /proc/$pid ]; then break; fi
+                n=$((n+1)); sleep 1
+              done
+              cat /tmp/migrate.log
+              grep -Eq "successfully applied|No pending migrations" /tmp/migrate.log
+          env:
+            - { name: DATABASE_URL, value: "file:/app/data/app.db" }
+            - { name: NODE_ENV, value: production }
+          volumeMounts:
+            - { name: data, mountPath: /app/data }
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: jazzear-data
