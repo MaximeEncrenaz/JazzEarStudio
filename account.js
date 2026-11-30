@@ -34,7 +34,9 @@
   async function api(method, url, body, opts = {}) {
     const headers = {'X-Requested-With': 'JazzEar'};
     if (body !== undefined) headers['Content-Type'] = 'application/json';
-    const r = await fetch('/api' + url, {
+    // URL relative : l'appli fonctionne aussi sous un préfixe (pods de dev
+    // intégrés dans server-control, servis sous /dev/jazzear/).
+    const r = await fetch('api' + url, {
       method, headers, credentials: 'same-origin',
       body: body !== undefined ? JSON.stringify(body) : undefined,
       keepalive: !!opts.keepalive, signal: opts.signal,
